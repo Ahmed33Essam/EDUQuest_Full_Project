@@ -1,0 +1,41 @@
+﻿@page "/"
+@inject NavigationManager Navigation
+
+<div class="centered-container">
+    <img src="images/2.png" alt="Logo" class="centered-img" />
+</div>
+
+<div style="display: flex; align-items: center; gap: 1rem;" class="centered-container">
+    <h1 style="margin: 0;">Discover. Learn. Level up</h1>
+</div>
+
+<style>
+    .centered-img {
+        width: 1250px; /* Your preferred size */
+        height: auto;
+    }
+</style>
+
+
+
+<style>
+    .image-row {
+        display: flex;
+        gap: 15px; /* Space between images */
+        margin: 20px 0;
+    }
+
+    .side-image {
+        flex: 1; /* Distributes space equally */
+        max-width: 50%;
+        height: auto;
+        object-fit: cover; /* Maintains aspect ratio */
+    }
+</style>
+
+@code {
+    private void Navigate()
+    {
+        Navigation.NavigateTo("/courses");
+    }
+}

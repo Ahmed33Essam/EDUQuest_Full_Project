@@ -1,0 +1,27 @@
+﻿using Microsoft.JSInterop;
+
+namespace EDUQuest.UI.Services
+{
+    public class AuthHeaderHandler : DelegatingHandler
+    {
+        private readonly IJSRuntime _js;
+
+        public AuthHeaderHandler(IJSRuntime js)
+        {
+            _js = js;
+            InnerHandler = new HttpClientHandler();
+        }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var token = await _js.InvokeAsync<string>("localStorage.getItem", "authToken");
+
+            if (!string.IsNullOrWhiteSpace(token))
+            {
+                request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+            }
+
+            return await base.SendAsync(request, cancellationToken);
+        }
+    }
+}

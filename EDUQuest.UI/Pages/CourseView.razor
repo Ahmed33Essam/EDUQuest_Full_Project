@@ -1,0 +1,166 @@
+﻿@page "/watchcourse/{CourseId:int}"
+@inject ILessonService LessonService
+@inject CourseMaterialService CourseMaterialService
+@inject IQuizService QuizService
+@inject IJSRuntime JS
+@inject UserStateService UserState
+@inject IRatingService RatingService
+
+<div class="d-flex" style="min-height: 80vh;">
+    <!-- Sidebar -->
+    <div class="p-3 border-end" style="width: 300px; background-color: #f9f4fb;">
+        <h5 class="text-center mb-3" style="color: #876A9A;">Course Content</h5>
+
+        @if (lessons.Any())
+        {
+            foreach (var lesson in lessons)
+            {
+                <div class="mb-2">
+                    <button class="btn w-100 text-start fw-bold"
+                            style="background-color: #876A9A; color: white;"
+                            @onclick="() => ToggleLesson(lesson.Id)">
+                        @lesson.Title
+                    </button>
+
+                    @if (expandedLessonId == lesson.Id && lessonMaterials.ContainsKey(lesson.Id))
+                    {
+                        foreach (var mat in lessonMaterials[lesson.Id])
+                        {
+                            <div class="ps-3 pt-1">
+                                <button class="btn btn-sm w-100 text-start @(selectedMaterial?.Id == mat.Id ? "btn-primary" : "btn-outline-secondary")"
+                                        @onclick="() => SelectMaterial(mat)">
+                                    @mat.FileName
+                                </button>
+                            </div>
+                        }
+                    }
+                </div>
+            }
+        }
+        else
+        {
+            <p>No lessons available.</p>
+        }
+
+        @if (quizzes.Any())
+        {
+            <h6 class="text-center mt-4 mb-2" style="color:#876A9A;">Quizzes</h6>
+            @foreach (var quiz in quizzes)
+            {
+                <div class="ps-3 pt-1">
+                    <button class="btn btn-sm w-100 text-start @(selectedQuizId == quiz.Id ? "btn-custom-success" : "btn-outline-custom-success")"
+                            @onclick="() => SelectQuiz(quiz)">
+                        📘 @quiz.Title
+                    </button>
+                </div>
+            }
+        }
+
+        @if (!hide)
+        {
+            <div style="margin-top:50px">
+                <Rating CourseId="@CourseId" OnRatingSubmitted="hideRate"></Rating>
+            </div>
+        }
+    </div>
+
+    <!-- Viewer -->
+    <div class="flex-grow-1 p-4">
+        @if (selectedQuizId is not null)
+        {
+            <Quiz QuizId="@selectedQuizId.Value" />
+        }
+        else if (selectedMaterial is not null)
+        {
+            <h5 style="color: #876A9A;">@selectedMaterial.FileName</h5>
+
+            @if (selectedMaterial.ContentType.Contains("pdf"))
+            {
+                <iframe src="@GetMaterialUrl(selectedMaterial.FilePath)" width="100%" height="600px" key="@selectedMaterial.Id"></iframe>
+            }
+            else if (selectedMaterial.ContentType.Contains("video"))
+            {
+                <video @ref="videoRef" id="video-player" controls width="100%" height="auto">
+                    <source src="@GetMaterialUrl(selectedMaterial.FilePath)" type="@selectedMaterial.ContentType">
+                    Your browser does not support the video tag.
+                </video>
+            }
+            else
+            {
+                <p>Preview not supported for this file type.</p>
+                <a href="@GetMaterialUrl(selectedMaterial.FilePath)" download class="btn btn-outline-primary mt-2">Download</a>
+            }
+        }
+        else
+        {
+            <p>Select a material or quiz to view.</p>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public int CourseId { get; set; }
+
+    private List<LessonDto> lessons = new();
+    private List<QuizDto> quizzes = new();
+    private Dictionary<int, List<CourseMaterialDto>> lessonMaterials = new();
+
+    private int? expandedLessonId;
+    private CourseMaterialDto? selectedMaterial;
+    private int? selectedQuizId;
+    private ElementReference videoRef;
+
+    [Parameter] public bool hide { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        lessons = (await LessonService.GetAllLessons(CourseId)).ToList();
+        var allMaterials = await CourseMaterialService.GetMaterialsByCourseAsync(CourseId);
+        foreach (var lesson in lessons)
+        {
+            lessonMaterials[lesson.Id] = allMaterials.Where(m => m.LessonId == lesson.Id).ToList();
+        }
+
+        quizzes = (await QuizService.GetQuizzes(CourseId)).ToList();
+
+        var token = await UserState.GetTokenAsync();
+        if (!string.IsNullOrWhiteSpace(token))
+        {
+            var studentId = JwtHelper.GetUserId(token).Value;
+            var rates = await RatingService.GetRatingsByCourseId(CourseId);
+            hide = rates.Any(r => r.StudentId == studentId);
+        }
+    }
+
+    void ToggleLesson(int lessonId)
+    {
+        expandedLessonId = expandedLessonId == lessonId ? null : lessonId;
+    }
+
+    async void SelectMaterial(CourseMaterialDto material)
+    {
+        selectedMaterial = material;
+        selectedQuizId = null;
+
+        await Task.Yield();
+        await JS.InvokeVoidAsync("reloadVideo", "video-player");
+    }
+
+    void SelectQuiz(QuizDto quiz)
+    {
+        selectedQuizId = quiz.Id;
+        selectedMaterial = null;
+    }
+
+    private string GetMaterialUrl(string path)
+    {
+        const string baseUri = "https://localhost:44378/";
+        return $"{baseUri}{path.TrimStart('/')}";
+    }
+
+    private void hideRate()
+    {
+        hide = true;
+        StateHasChanged();
+    }
+}

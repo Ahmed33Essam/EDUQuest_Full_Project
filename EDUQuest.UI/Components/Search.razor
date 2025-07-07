@@ -1,0 +1,29 @@
+﻿@using Microsoft.AspNetCore.Components.Web
+
+<form class="search-bar" @onsubmit="HandleSubmit">
+    <input type="search"
+           value="@SearchText"
+           @oninput="OnInputChanged"
+           placeholder="Search courses…"
+           pattern=".*\S.*"
+           required />
+
+    <button type="submit" class="search-btn">
+    </button>
+</form>
+
+@code {
+    [Parameter] public string SearchText { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> OnSearchChanged { get; set; }
+
+    private async Task HandleSubmit()
+    {
+        await OnSearchChanged.InvokeAsync(SearchText);
+    }
+
+    private async Task OnInputChanged(ChangeEventArgs e)
+    {
+        SearchText = e.Value?.ToString() ?? string.Empty;
+        await OnSearchChanged.InvokeAsync(SearchText);
+    }
+}

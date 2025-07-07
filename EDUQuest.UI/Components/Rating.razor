@@ -1,0 +1,71 @@
+﻿@inject IRatingService RatingService
+@inject UserStateService UserState
+@using System.IdentityModel.Tokens.Jwt
+@inject AppSettings Settings
+
+<MudCard Class="pa-4 ma-4" Style="max-width: 400px;">
+    <MudRating @bind-SelectedValue="_rating"
+               MaxValue="5"
+               Size="Size.Large"
+               Color="Color.Primary"
+               HalfIcon="@Icons.Material.Filled.StarHalf"
+               FullIcon="@Icons.Material.Filled.Star"
+               EmptyIcon="@Icons.Material.Filled.StarOutline"></MudRating>
+
+
+    <MudText Typo="Typo.caption">@_rating / 5</MudText>
+
+    <MudTextField T="string" @bind-Value="_comment" Label="Comment" Variant="Variant.Outlined" Lines="3" />
+
+    <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="SubmitRating" Class="mt-2">
+        Submit Rating
+    </MudButton>
+</MudCard>
+
+<h3>@errorMessage</h3>
+@code {
+    private int _rating = 0;
+    private string _comment = "";
+
+    [Parameter]
+    public int CourseId { get; set; }
+
+    [Parameter]
+    public EventCallback OnRatingSubmitted { get; set; }
+    private string errorMessage = string.Empty;
+    private async Task SubmitRating()
+    {
+        var token = await UserState.GetTokenAsync();
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            errorMessage = "Please login to rate this course.";
+            return;
+        }
+
+        int studentId = JwtHelper.GetUserId(token).Value;
+        if (studentId is 0)
+        {
+            errorMessage = "User ID not found in token.";
+            return;
+        }
+
+        var dto = new RatingCreateDto
+        {
+            Stars = _rating,
+            Comment = _comment,
+            StudentId = studentId,
+            CourseId = CourseId
+        };
+
+        try
+        {
+            await RatingService.AddRating(dto);
+            await OnRatingSubmitted.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+    }
+
+}

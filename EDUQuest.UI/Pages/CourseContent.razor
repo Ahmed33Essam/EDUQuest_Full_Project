@@ -1,0 +1,201 @@
+﻿@page "/courseContent/add/{courseId:int}"
+@inject ILessonService        LessonService
+@inject CourseMaterialService MaterialService
+@inject IQuizService          QuizService
+@inject NavigationManager     navigation
+
+<br />
+<h3 style="text-align:center">Add Lessons</h3>
+<br />
+<br />
+
+<div class="text-center">
+    <button class="btn btn-primary mb-3" @onclick="AddLesson">＋ Add lesson</button>
+</div>
+
+<EditForm Model="@entries" OnValidSubmit="SubmitAllAsync">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    @for (var i = 0; i < entries.Count; i++)
+    {
+        var entry = entries[i];
+
+        <div class="card mb-4 p-3 shadow-sm">
+            <h5>Lesson @(i + 1)</h5>
+
+            <!-- Lesson fields -->
+            <InputText class="form-control mb-1" @bind-Value="entry.Lesson.Title"
+                       placeholder="Lesson title" />
+            <ValidationMessage For="@(() => entry.Lesson.Title)" />
+
+            <InputTextArea class="form-control mb-2" rows="3"
+                           @bind-Value="entry.Lesson.Content"
+                           placeholder="Text content (optional)" />
+
+            <!-- ====== Materials ====== -->
+            <h6>Materials</h6>
+            @foreach (var mat in entry.Materials)
+            {
+                <div class="border p-2 mb-2 rounded-3">
+                    <InputFile OnChange="e => OnFileSelected(mat, e)" />
+                    <InputText class="form-control mt-1"
+                               placeholder="Description"
+                               @bind-Value="mat.Description" />
+                </div>
+            }
+            <button type="button"
+                    class="btn btn-sm btn-outline-secondary mb-3"
+                    @onclick="() => AddMaterial(entry)">
+                ＋ Add material
+            </button>
+
+            <!-- ====== Quiz toggle ====== -->
+            @if (!entry.Quiz.IsEnabled)
+            {
+                <button type="button"
+                        class="btn btn-sm btn-outline-primary"
+                        @onclick="() => entry.Quiz.Enable(courseId)">
+                    ＋ Add quiz
+                </button>
+            }
+            else
+            {
+                <h6 class="mt-3">Quiz</h6>
+                <InputText class="form-control mb-2"
+                           placeholder="Quiz title"
+                           @bind-Value="entry.Quiz.Dto.Title" />
+                <ValidationMessage For="@(() => entry.Quiz.Dto.Title)" />
+
+                @for (var q = 0; q < entry.Quiz.Questions.Count; q++)
+                {
+                    var quest = entry.Quiz.Questions[q];
+                    <div class="border p-2 mb-2 rounded-3">
+                        <InputText class="form-control mb-1"
+                                   placeholder="Question text"
+                                   @bind-Value="quest.QuestionText" />
+
+                        <div class="row g-1">
+                            <div class="col-6">
+                                <InputText class="form-control"
+                                           placeholder="Option A"
+                                           @bind-Value="quest.OptionA" />
+                            </div>
+                            <div class="col-6">
+                                <InputText class="form-control"
+                                           placeholder="Option B"
+                                           @bind-Value="quest.OptionB" />
+                            </div>
+                            <div class="col-6 mt-1">
+                                <InputText class="form-control"
+                                           placeholder="Option C"
+                                           @bind-Value="quest.OptionC" />
+                            </div>
+                            <div class="col-6 mt-1">
+                                <InputText class="form-control"
+                                           placeholder="Option D"
+                                           @bind-Value="quest.OptionD" />
+                            </div>
+                        </div>
+
+                        <label class="fw-light mt-1">Correct answer (A/B/C/D)</label>
+                        <InputText class="form-control mb-1"
+                                   @bind-Value="quest.CorrectAnswer" />
+                    </div>
+                }
+
+                <button type="button"
+                        class="btn btn-sm btn-outline-secondary"
+                        @onclick="() => AddQuestion(entry)">
+                    ＋ Add question
+                </button>
+            }
+        </div>
+    }
+
+    @if (entries.Count == 0)
+    {
+        <p class="text-muted" style="text-align:center">Click “Add lesson” to begin.</p>
+    }
+    else
+    {
+        <div class="text-center">
+            <button class="btn btn-primary" type="submit">Submit all</button>
+        </div>
+    }
+</EditForm>
+
+@code
+{
+    [Parameter] public int courseId { get; set; }
+
+    private readonly List<Entry> entries = new();
+
+    void AddLesson() =>
+        entries.Add(new Entry(courseId));
+
+    static void AddMaterial(Entry e) =>
+        e.Materials.Add(new CourseMaterialUploadClientDto { CourseId = e.Lesson.CourseId });
+
+    static void AddQuestion(Entry e) =>
+        e.Quiz.Questions.Add(new QuizQuestionCreateDto());
+
+    static void OnFileSelected(CourseMaterialUploadClientDto mat, InputFileChangeEventArgs e) =>
+        mat.File = e.File;
+
+    async Task SubmitAllAsync()
+    {
+        foreach (var entry in entries)
+        {
+            var lessonCreated = await LessonService.CreateLesson(entry.Lesson);
+
+            foreach (var mat in entry.Materials.Where(m => m.File is not null))
+            {
+                mat.LessonId = lessonCreated.Id;
+                await MaterialService.UploadMaterialAsync(mat);
+            }
+
+            if (entry.Quiz.IsEnabled && !string.IsNullOrWhiteSpace(entry.Quiz.Dto.Title))
+            {
+                entry.Quiz.Dto.CourseId = courseId;
+                var quizCreated = await QuizService.CreateQuiz(entry.Quiz.Dto);
+
+                foreach (var q in entry.Quiz.Questions.Where(q => !string.IsNullOrWhiteSpace(q.QuestionText)))
+                {
+                    q.QuizId = quizCreated.Id;
+                    await QuizService.AddQuestion(q);
+                }
+            }
+        }
+
+        navigation.NavigateTo($"/watchcourse/{courseId}");
+    }
+
+    class Entry
+    {
+        public Entry(int courseId)
+        {
+            Lesson = new LessonCreateDto { CourseId = courseId };
+            Materials = new() { new CourseMaterialUploadClientDto { CourseId = courseId } };
+            Quiz = new QuizEntry();
+        }
+
+        public LessonCreateDto Lesson { get; set; }
+        public List<CourseMaterialUploadClientDto> Materials { get; set; }
+        public QuizEntry Quiz { get; set; }
+    }
+
+    class QuizEntry
+    {
+        public bool           IsEnabled { get; private set; }
+        public QuizCreateDto  Dto       { get; } = new();
+        public List<QuizQuestionCreateDto> Questions { get; } = new();
+
+        public void Enable(int courseId)
+        {
+            IsEnabled     = true;
+            Dto.CourseId  = courseId;
+            if (Questions.Count == 0) Questions.Add(new QuizQuestionCreateDto());
+        }
+    }
+}

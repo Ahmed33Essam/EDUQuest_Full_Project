@@ -1,0 +1,147 @@
+﻿@page "/dashboard"
+@inject IUserService UserService
+@inject IEnrollmentService EnrollmentService
+@inject CourseService CourseService
+@inject UserStateService UserState
+@inject NavigationManager Navigation
+@inject AppSettings Settings
+
+<EditForm Model="user" OnValidSubmit="HandelUpdate">
+    <DataAnnotationsValidator />
+
+    <div class="card p-4" style="max-width: 600px; margin: auto;">
+        <div class="position-relative" style="padding-top: 100%; overflow: hidden;">
+            <img src="@($"{Settings.IP}{user.ProfileImagePath}")"
+                 class="card-img-top position-absolute top-0 start-0 w-100 h-100"
+                 style="object-fit: cover; border-radius:9px" />
+        </div>
+        <br />
+        <div>
+            <ValidationSummary />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Full Name</label>
+            <InputText class="form-control" @bind-Value="user.FullName" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Email</label>
+            <InputText class="form-control" type="email" @bind-Value="user.Email" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">New Password</label>
+            <InputText class="form-control" type="password" @bind-Value="newPassword" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Role</label>
+            <InputText class="form-control" @bind-Value="user.Role" Disabled="true" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Number of Courses</label>
+            <InputNumber class="form-control" @bind-Value="enrollments" Disabled="true" />
+        </div>
+
+        <hr />
+
+        <div class="mb-3">
+            <label class="form-label">Enter Password To Update</label>
+            <InputText class="form-control" type="password" @bind-Value="password" />
+        </div>
+
+        <div class="text-danger mb-3">@msg</div>
+
+        <button type="submit" class="btn btn-primary w-100">Update</button>
+    </div>
+</EditForm>
+<br />
+
+@code {
+    private UserDto user = new();
+
+    public int enrollments { set; get; }
+
+    [Parameter]
+    public string newPassword { set; get; } = string.Empty;
+    [Parameter]
+    public string password { set; get; } = string.Empty;
+
+    private int studentId { set; get; }
+
+    protected async override Task OnInitializedAsync()
+    {
+        var token = await UserState.GetTokenAsync();
+        studentId = JwtHelper.GetUserId(token).Value;
+
+        UserDto? dto = await UserService.GetById(studentId);
+        user = dto ?? new UserDto();
+
+        if (dto.Role == "Student")
+        {
+            IEnumerable<EnrollmentDto> enrolls = await EnrollmentService.GetEnrollmentsByStudentId(studentId);
+            enrollments = enrolls.Count();
+        }
+        else if (dto.Role == "Instructor")
+        {
+            var courses = await CourseService.GetAll();
+            enrollments = courses.Where(c => c.InstructorId == studentId).Count();
+        }
+
+    }
+
+    private string msg {set; get;}
+
+    private async Task HandelUpdate()
+    {
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            msg = "Please enter your password to proceed.";
+            return;
+        }
+
+        PasswordCheckerDto passwordChecker = new PasswordCheckerDto
+        {
+            Password = password,
+            userId = studentId
+        };
+
+        bool check = await UserService.PasswordChecker(passwordChecker);
+        if (!check)
+        {
+            msg = "Incorrect Password";
+            return;
+        }
+
+            UserUpdateDto newUser = new UserUpdateDto
+                {
+                    Id = user.Id,
+                    FullName = user.FullName,
+                    Email = user.Email,
+                    Role = user.Role
+                };
+
+            await UserService.Update(newUser);
+
+
+            if (newPassword != string.Empty)
+            {
+                UserPasswordChangeDto dto = new UserPasswordChangeDto
+                    {
+                        UserId = studentId,
+                        NewPassword = newPassword,
+                        OldPassword = password
+                    };
+
+                bool corrctPassword = await UserService.ChangePassword(dto);
+
+            }
+
+            StateHasChanged();
+
+            msg = "Data Updated Successfully";
+    }
+}
+

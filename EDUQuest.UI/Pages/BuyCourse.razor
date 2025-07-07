@@ -1,0 +1,96 @@
+﻿@page "/buy/course/{courseId:int}"
+@inject CourseService CourseService
+@inject NavigationManager NavigationManager
+
+<div class="payment-wrapper">
+    <div class="payment-box shadow-lg">
+        <div class="payment-header text-white">
+            <h2 class="fw-bold">Checkout</h2>
+            <p class="text-light mb-0">Complete your payment below</p>
+        </div>
+
+        <div class="payment-body">
+            <section class="mb-4">
+                <h5 class="section-title">Course</h5>
+                <div class="course-info">
+                    <p><strong>Title:</strong> @courseTitle</p>
+                    <p><strong>Instructor:</strong> @instructor</p>
+                    <p><strong>Price:</strong> $@price</p>
+                </div>
+            </section>
+            <hr />
+            <div class="md-4">
+                <div class="card shadow-sm rounded-4 p-4 border-0" style="border-top: 4px solid #876A9A;">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold" style="color: #876A9A;">Select Payment Method</label>
+                        <select class="form-select" @bind="selectedMethod">
+                            <option value="card">Credit / Debit Card</option>
+                            <option value="paypal">PayPal</option>
+                            <option value="fawry">Fawry</option>
+                        </select>
+                    </div>
+
+                    @if (selectedMethod == "card")
+                    {
+                        <div class="mt-3">
+                            <label class="form-label fw-bold" style="color: #876A9A;">Cardholder Name</label>
+                            <input class="form-control mb-3" placeholder="Name on card" @bind="cardholderName" />
+
+                            <label class="form-label fw-bold" style="color: #876A9A;">Card Number</label>
+                            <input class="form-control mb-3" placeholder="1234 5678 9012 3456" @bind="cardNumber" />
+
+                            <div class="row gx-2">
+                                <div class="col">
+                                    <label class="form-label fw-bold" style="color: #876A9A;">Expiry</label>
+                                    <input class="form-control mb-3" placeholder="MM/YY" @bind="expiry" />
+                                </div>
+                                <div class="col">
+                                    <label class="form-label fw-bold" style="color: #876A9A;">CVV</label>
+                                    <input class="form-control mb-3" placeholder="CVV" @bind="cvv" />
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+                
+            <section class="pt-3 border-top">
+                <div class="d-flex justify-content-between">
+                    <strong>Total</strong>
+                    <span class="text-accent fs-5 fw-bold">$@price</span>
+                </div>
+                <button class="btn w-100 mt-3" style="background-color: #876A9A; color: white;" @onclick="Submit">
+                    Pay Now
+                </button>
+            </section>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public int courseId { get; set; }
+
+    private string cardholderName = "";
+    private string cardNumber = "";
+    private string expiry = "";
+    private string cvv = "";
+
+    private string courseTitle = "Advanced C# for Web Developers";
+    private string instructor = "John Doe";
+    private decimal price = 129.99m;
+    private string selectedMethod = "card";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var courseDto = await CourseService.GetById(courseId);
+        courseTitle = courseDto.Title;
+        instructor = courseDto.InstructorName;
+        price = courseDto.Price;
+    }
+
+    private void Submit()
+    {
+        NavigationManager.NavigateTo($"/watchcourse/{courseId}");
+    }
+}

@@ -1,0 +1,215 @@
+﻿@page "/details/{CourseId:int}"
+@using System.IdentityModel.Tokens.Jwt
+@inject CourseService CourseService
+@inject IEnrollmentService EnrollmentService
+@inject IRatingService RatingService
+@inject IRatingService ratingService
+@inject IUserService userService    
+@inject NavigationManager NavigationManager
+@inject AppSettings Settings
+@inject UserStateService UserState
+
+<br />
+<h3 style="text-align:center">Course Details</h3>
+<br />
+
+@if (isLoading)
+{
+    <p>Loading...</p>
+}
+else if (course == null)
+{
+    <p class="text-danger">Course not found.</p>
+}
+else
+{
+    <div class="container mt-4">
+        <div class="row mb-3">
+            <label class="col-sm-2 col-form-label">Title:</label>
+            <div class="col-sm-10">
+                <input class="form-control" value="@course.Title" readonly />
+            </div>
+        </div>
+
+        <div class="row mb-3">
+            <label class="col-sm-2 col-form-label">Description:</label>
+            <div class="col-sm-10">
+                <textarea class="form-control" rows="3" readonly>@course.Description</textarea>
+            </div>
+        </div>
+
+        <div class="row mb-3">
+            <label class="col-sm-2 col-form-label">Price:</label>
+            <div class="col-sm-10">
+                <input class="form-control" value="@course.Price.ToString("C")" readonly />
+            </div>
+        </div>
+
+        <div class="row mb-3">
+            <label class="col-sm-2 col-form-label">Instructor:</label>
+            <div class="col-sm-10">
+                <input class="form-control" value="@course.InstructorName" readonly />
+            </div>
+        </div>
+
+        <div class="row mb-3">
+            <label class="col-sm-2 col-form-label">Enrollments:</label>
+            <div class="col-sm-10">
+                    <input class="form-control" value="@enrollments" readonly />
+            </div>
+        </div>
+
+        <div class="row mb-3">
+            <label class="col-sm-2 col-form-label">Stars:</label>
+            <div class="col-sm-10">
+                <input class="form-control" value="@ratingCount" readonly />
+            </div>
+        </div>
+
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-secondary" @onclick="GoBack" style="margin-right:500px">Back</button>
+            <button type="button" class="btn btn-primary" style="padding-inline:50px" @onclick="Enroll">Enroll</button>
+        </div>
+
+
+    </div>
+
+    <br />
+    <h3 class="text-danger" style="text-align:center">@errorMessage</h3>
+    <br />
+    <br />
+    <div class="container mt-4">
+        <h3 class="text-center mb-4">Students Comments</h3>
+        <hr />
+        @if (comments.Count == 0)
+        {
+            <div class="alert alert-info text-center">No comments available.</div>
+        }
+        else
+        {
+            @foreach (var comment in comments)
+            {
+                <div class="card shadow-sm mb-3 comment-card border-0">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center mb-2">
+                            <div class="avatar bg-primary text-white rounded-circle d-flex justify-content-center align-items-center me-3" style="width: 40px; height: 40px;">
+                                @comment.Key[0]
+                            </div>
+                            <h5 class="card-title mb-0">@comment.Key</h5>
+                        </div>
+                        <p class="card-text mt-2">@comment.Value</p>
+                    </div>
+                </div>
+            }
+        }
+    </div>
+}
+
+
+@code {
+    [Parameter]
+    public int CourseId { get; set; }
+
+    private CourseDto? course;
+    private bool isLoading = true;
+    private int enrollments;
+    private float ratingCount;
+    public Dictionary<string, string> comments { set; get; } = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        IEnumerable<EnrollmentDto>  en = await EnrollmentService.GetEnrollmentsByCourseId(CourseId);
+        enrollments = en.Count();
+
+        IEnumerable<RatingDto> ratings = await RatingService.GetRatingsByCourseId(CourseId);
+        int count = ratings.Count();
+        foreach(var rating in ratings)
+        {
+            ratingCount += rating.Stars;
+        }
+        ratingCount = count == 0 ? 0 : ratingCount / count;
+
+        var rates = await ratingService.GetRatingsByCourseId(CourseId);
+        foreach (var r in rates)
+        {
+            var user = await userService.GetById(r.StudentId);
+            if (user == null || r.Comment == null)
+            {
+                Console.Error.WriteLine($"User with ID {r.StudentId} not found.");
+                continue;
+            }
+            comments[user.FullName] = r.Comment;
+        }
+
+        try
+        {
+            course = await CourseService.GetById(CourseId);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Failed to load course: {ex.Message}");
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private string GetImageUrl(string? imageName)
+    {
+        if (string.IsNullOrWhiteSpace(imageName))
+            return "images/default-course.jpg";
+        return $"uploads/courses/{imageName}";
+    }
+
+    private void GoBack()
+    {
+        NavigationManager.NavigateTo("/courses");
+    }
+
+    [Parameter]
+    public string? errorMessage { get; set; }
+
+    private async Task Enroll()
+    {
+        try
+        {
+            var token = await UserState.GetTokenAsync();
+            if (string.IsNullOrWhiteSpace(token))
+            {
+                errorMessage = "Please login to enroll in the course.";
+                return;
+            }
+
+            int studentId = JwtHelper.GetUserId(token).Value;
+            if (studentId is 0)
+            {
+                errorMessage = "User ID not found in token.";
+                return;
+            }
+
+            var existingEnrollment = await EnrollmentService.IsEnrolled(studentId, CourseId);
+
+            if(!existingEnrollment)
+            {
+                var dto = new EnrollRequestDto
+                {
+                    StudentId = studentId,
+                    CourseId = CourseId
+                };
+
+                await EnrollmentService.Enroll(dto);
+                NavigationManager.NavigateTo($"/buy/course/{CourseId}");
+            }
+            else
+            {
+                errorMessage = "Your are arleady enrolled";
+            }
+
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Enrollment failed: {ex.Message}";
+        }
+    }
+}

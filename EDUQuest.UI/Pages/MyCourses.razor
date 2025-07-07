@@ -1,0 +1,143 @@
+﻿@page "/mycourses"
+@inject CourseService courseService
+@inject IEnrollmentService enrollmentService
+@inject IRatingService ratingService
+@inject IUserService userService
+@inject NavigationManager Navigation
+@inject AppSettings Settings
+@inject UserStateService userState
+
+<br />
+<h3 class="mb-4 text-center">My Courses</h3>
+
+<Search OnSearchChanged="FilterCourses" />
+
+@if (filteredCourses is null)
+{
+    <p class="text-center"><em>Loading…</em></p>
+}
+else if (!filteredCourses.Any())
+{
+    <p class="text-center text-muted">No courses match your search.</p>
+}
+else
+{
+    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-3">
+        @foreach (var course in filteredCourses)
+        {
+            <div class="col">
+                <div class="card course-card border-0 h-100" style="cursor: pointer;"
+                     @onclick="@(() => NavigateToCourse(course.Id))">
+
+                    @if (!string.IsNullOrWhiteSpace(course.ImageName))
+                    {
+                        <div class="position-relative" style="padding-top: 100%; overflow: hidden;">
+                            <img src="@($"{Settings.IP}uploads/courses/images/{course.ImageName}")"
+                                 alt="@course.Title"
+                                 class="card-img-top position-absolute top-0 start-0 w-100 h-100"
+                                 style="object-fit: cover;" />
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="card-img-top bg-light d-flex align-items-center justify-content-center"
+                             style="height:200px">
+                            <span class="text-muted">No Image</span>
+                        </div>
+                    }
+
+                    <div class="card-body">
+                        <h4 class="card-title text-truncate text-center">@course.Title</h4>
+                        <br />
+                        <p class="card-text text-muted mb-1"><strong>Instructor:</strong> @course.InstructorName</p>
+                        <p class="card-text text-muted mb-1"><strong>Price:</strong> @course.Price.ToString("C")</p>
+                        <p class="card-text text-muted mb-1">
+                            <div class="star-rating">
+                                @for (int i = 1; i <= 5; i++)
+                                {
+                                    if (i <= Math.Floor(stars[course.Id]))
+                                    {
+                                        <span class="star full">⭐</span>
+                                    }
+                                    else if (i == Math.Ceiling(stars[course.Id]) && stars[course.Id] % 1 >= 0.5)
+                                    {
+                                        <span class="star half">✮</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="star empty">☆</span>
+                                    }
+                                }
+                            </div>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<br />
+<br />
+<br />
+
+@code {
+    private List<CourseDto> courses = new();
+    private List<CourseDto> filteredCourses = new();
+    private Dictionary<int, float> stars = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var token = await userState.GetTokenAsync();
+        int userId = JwtHelper.GetUserId(token).Value;
+
+        var user = await userService.GetById(userId);
+
+        if (user.Role == "Student")
+        {
+            var enrolls = await enrollmentService.GetEnrollmentsByStudentId(userId);
+            foreach (var e in enrolls)
+            {
+                var course = await courseService.GetById(e.CourseId);
+                courses.Add(course);
+            }
+        }
+        else
+        {
+            foreach(var c in await courseService.GetAll())
+            {
+                if (c.InstructorId == userId) courses.Add(c);
+            }
+        }
+
+        foreach (var course in courses)
+        {
+            var ratings = await ratingService.GetRatingsByCourseId(course.Id);
+
+            if (ratings.Any())
+            {
+                int totalStars = ratings.Sum(r => r.Stars);
+                float avg = (float)totalStars / ratings.Count();
+                stars[course.Id] = avg;
+            }
+            else
+            {
+                stars[course.Id] = 0f;
+            }
+        }
+
+        filteredCourses = courses;
+    }
+
+    private void FilterCourses(string term)
+    {
+        filteredCourses = string.IsNullOrWhiteSpace(term)
+            ? courses
+            : courses.Where(c => c.Title.Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
+    }
+
+    private void NavigateToCourse(int id)
+    {
+        Navigation.NavigateTo($"/watchcourse/{id}");
+    }
+}

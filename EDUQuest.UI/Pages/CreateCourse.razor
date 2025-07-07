@@ -1,0 +1,90 @@
+﻿@page "/createcourse"
+@inject CourseService CourseService
+@inject UserStateService UserState
+@inject NavigationManager Navigation
+
+<div class="container mt-5">
+    <div class="mx-auto p-4 shadow rounded" style="max-width: 700px; background-color: #fdfdfd;">
+        <h4 class="text-center mb-4" style="color:#876A9A;">Create a New Course</h4>
+
+        <EditForm Model="course" OnValidSubmit="HandleCreate">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+
+            <div class="mb-3">
+                <label class="form-label">Title</label>
+                <InputText class="form-control" @bind-Value="course.Title" />
+                <ValidationMessage For="@(() => course.Title)" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Description</label>
+                <InputTextArea class="form-control" @bind-Value="course.Description" />
+                <ValidationMessage For="@(() => course.Description)" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Price</label>
+                <InputNumber class="form-control" @bind-Value="course.Price" />
+                <ValidationMessage For="@(() => course.Price)" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Course Image</label>
+                <InputFile OnChange="HandleFileChange" MaxFileSize="50000000" />
+                <ValidationMessage For="@(() => course.Image)" />
+            </div>
+
+            @if (!string.IsNullOrEmpty(imagePreview))
+            {
+                <div class="mb-3 text-center">
+                    <img src="@imagePreview" alt="Preview" class="img-fluid rounded shadow-sm" style="max-height: 200px;" />
+                </div>
+            }
+
+            <button class="btn btn-primary w-100" type="submit">Create Course</button>
+        </EditForm>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(message))
+{
+    <div class="alert alert-info mt-3">@message</div>
+}
+
+@code {
+    private CourseCreateClientDto course = new();
+    private string? imagePreview;
+    private string message = "";
+
+    private async Task HandleCreate()
+    {
+        var token = await UserState.GetTokenAsync();
+        var userId = JwtHelper.GetUserId(token).Value;
+
+        course.InstructorId = userId;
+
+        try
+        {
+            var result = await CourseService.Create(course);
+            message = "✅ Course created successfully!";
+            Navigation.NavigateTo($"/courseContent/add/{result.Id}");
+        }
+        catch (Exception ex)
+        {
+            message = $"❌ Error: {ex.Message}";
+        }
+    }
+
+    private async void HandleFileChange(InputFileChangeEventArgs e)
+    {
+        course.Image = e.File;
+
+        using var stream = e.File.OpenReadStream(maxAllowedSize: 50_000_000);
+        using var ms = new MemoryStream();
+        await stream.CopyToAsync(ms);
+        var bytes = ms.ToArray();
+        imagePreview = $"data:{e.File.ContentType};base64,{Convert.ToBase64String(bytes)}";
+
+    }
+}

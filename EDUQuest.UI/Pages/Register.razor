@@ -1,0 +1,131 @@
+﻿@page "/register"
+
+@inject HttpClient Http
+@inject NavigationManager Navigation
+@inject UserStateService UserState
+
+<style>
+    .center-container {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+    }
+
+    .register-card {
+        backdrop-filter: blur(12px);
+        background-color: rgba(255, 255, 255, 0.6);
+        border-radius: 20px;
+        padding: 40px;
+        width: 600px;
+        box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+    }
+
+        .register-card h3 {
+            text-align: center;
+            margin-bottom: 24px;
+        }
+
+    .btn-primary {
+        width: 100%;
+    }
+</style>
+
+<div class="center-container">
+    <div class="register-card">
+        <h3>Register</h3>
+
+        @if (!string.IsNullOrWhiteSpace(errorMessage))
+        {
+            <div class="alert alert-danger">@errorMessage</div>
+        }
+
+        <EditForm Model="registerModel" OnValidSubmit="HandleRegister">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+
+            <div class="mb-3">
+                <label class="form-label">Full Name</label>
+                <InputText class="form-control" @bind-Value="registerModel.FullName" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Email</label>
+                <InputText class="form-control" @bind-Value="registerModel.Email" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Password</label>
+                <InputText type="password" class="form-control" @bind-Value="registerModel.Password" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Role</label>
+                <InputSelect @bind-Value="registerModel.Role" class="form-control">
+                    <option value="Student">Student</option>
+                    <option value="Instructor">Instructor</option>
+                    <option value="Admin">Admin</option>
+                </InputSelect>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Profile Image</label>
+                <InputFile OnChange="HandleFileChange" />
+            </div>
+
+            <button class="btn btn-primary" type="submit">Register</button>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    private UserCreateDto registerModel = new();
+    private IBrowserFile? selectedImage;
+    private string? errorMessage;
+
+    private void HandleFileChange(InputFileChangeEventArgs e)
+    {
+        selectedImage = e.File;
+    }
+
+    private async Task HandleRegister()
+    {
+        try
+        {
+            var content = new MultipartFormDataContent
+            {
+                { new StringContent(registerModel.FullName), "FullName" },
+                { new StringContent(registerModel.Email), "Email" },
+                { new StringContent(registerModel.Password), "Password" },
+                { new StringContent(registerModel.Role), "Role" }
+            };
+
+            if (selectedImage is not null)
+            {
+                var stream = selectedImage.OpenReadStream(maxAllowedSize: 5_000_000); // 5 MB
+                var fileContent = new StreamContent(stream);
+                fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(selectedImage.ContentType);
+                content.Add(fileContent, "ProfileImage", selectedImage.Name);
+            }
+
+            var response = await Http.PostAsync("api/auth/register", content);
+            response.EnsureSuccessStatusCode();
+
+            var result = await response.Content.ReadFromJsonAsync<AuthResponseDto>();
+
+            if (!string.IsNullOrWhiteSpace(result?.Token))
+            {
+                await UserState.LoginAsync(result.Token);
+                Navigation.NavigateTo("/");
+            }
+            else
+            {
+                errorMessage = "Registration failed: Invalid response.";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Registration failed: " + ex.Message;
+        }
+    }
+}

@@ -1,0 +1,103 @@
+﻿@inject UserStateService UserState
+@inject IUserService     UserService
+
+<div class="top-row ps-3 navbar navbar-dark" style="background-color:#27374D">
+    <div class="container-fluid">
+        <img src="/images/Name.png" style="height:31px;width:auto" />
+        <button title="Navigation menu" class="navbar-toggler" @onclick="ToggleNavMenu">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+    </div>
+</div>
+
+<div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu" style="background-color:#27374D">
+    <nav class="flex-column">
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                <span class="bi bi-house-door-fill-nav-menu"></span> Home
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="courses">
+                <span class="bi bi-list-nested-nav-menu"></span> Courses
+            </NavLink>
+        </div>
+
+        @if (Role != "notUser")
+        {
+            <div class="nav-item px-3">
+                <NavLink class="nav-link d-flex align-items-center gap-2 py-2" href="/mycourses">
+                    <i class="bi bi-person-lines-fill fs-4 me-2" style="line-height: 1;"></i>
+                    My Courses
+                </NavLink>
+            </div>
+
+            @if (Role != "Student")
+            {
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link d-flex align-items-center gap-2 py-2" href="/createcourse">
+                        <i class="bi bi-plus-circle fs-4 me-2" style="line-height: 1;"></i> Create Course
+                    </NavLink>
+                </div>
+            }
+
+            <div class="nav-item px-3">
+                <NavLink class="nav-link d-flex align-items-center gap-2 py-2" href="/dashboard">
+                    <i class="bi bi-person fs-4 me-2" style="line-height: 1;"></i> Account
+                </NavLink>
+            </div>
+        }
+    </nav>
+</div>
+
+@code {
+    private bool collapseNavMenu = true;
+    private string Role { get; set; } = "notUser";
+
+    private string? NavMenuCssClass => collapseNavMenu ? "collapse" : null;
+    private void ToggleNavMenu() => collapseNavMenu = !collapseNavMenu;
+
+    protected override async Task OnInitializedAsync()
+    {
+        UserState.OnChange += HandleUserStateChanged;
+        await LoadRoleAsync();
+    }
+
+    private async Task LoadRoleAsync()
+    {
+        var token = await UserState.GetTokenAsync();
+
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            Role = "notUser";
+            return;
+        }
+
+        try
+        {
+            int userId = JwtHelper.GetUserId(token).Value;
+            var user   = await UserService.GetById(userId);
+            Role       = user.Role ?? "notUser";
+        }
+        catch
+        {
+            Role = "notUser";
+        }
+    }
+
+    private async void HandleUserStateChanged()
+    {
+        await InvokeAsync(async () =>
+        {
+            await LoadRoleAsync();
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose()
+    {
+        UserState.OnChange -= HandleUserStateChanged;
+    }
+}

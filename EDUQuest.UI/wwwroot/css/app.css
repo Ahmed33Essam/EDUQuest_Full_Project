@@ -1,0 +1,405 @@
+html, body {
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    background-color: #DDE6ED;
+    min-height: 100vh;
+    font-family: 'Agbalumo', cursive;
+}
+
+h1:focus {
+    outline: none;
+}   
+
+a, .btn-link {
+    color: #876A9A;
+}
+
+.fancy-button {
+    padding: 12px 24px;
+    border: none;
+    border-radius: 30px;
+    background: linear-gradient(135deg, #876A9A, #A18CD1);
+    color: white;
+    font-family: 'Segoe UI', sans-serif;
+    font-size: 1rem;
+    box-shadow: 0 8px 16px rgba(135, 106, 154, 0.3);
+    transition: all 0.3s ease;
+    cursor: pointer;
+}
+
+    .fancy-button:hover {
+        transform: scale(1.05);
+        box-shadow: 0 12px 24px rgba(135, 106, 154, 0.4);
+    }
+
+.btn-primary {
+    color: #fff;
+    background-color: #876A9A;
+    border-color: #876A9A;
+}
+
+
+.centered-container {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+}
+
+
+.course-card {
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    border-radius: 20px;
+    overflow: hidden;
+    border: none;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+}
+
+.course-card:hover {
+    transform: scale(1.05);
+    box-shadow: 0 12px 24px rgba(135, 106, 154, 0.4);
+}
+
+.star-rating {
+    font-size: 24px;
+    color: #FFD700;
+}
+
+.star {
+    padding: 2px;
+}
+
+.comment-card {
+    transition: box-shadow 0.3s ease;
+}
+
+    .comment-card:hover {
+        box-shadow: 0 0 10px rgba(0,0,0,0.15);
+    }
+
+.avatar {
+    font-weight: bold;
+    font-size: 1.2rem;
+}
+
+
+.payment-wrapper {
+    max-width: 600px;
+    margin: 60px auto;
+    padding: 15px;
+}
+
+.payment-box {
+    background-color: #ffffff;
+    border-radius: 20px;
+    overflow: hidden;
+    border: 1px solid #e3d9ec;
+}
+
+.payment-header {
+    background-color: #876A9A;
+    padding: 30px 20px;
+    text-align: center;
+}
+
+.payment-body {
+    padding: 25px;
+    font-size: 0.95rem;
+    color: #444;
+}
+
+.section-title {
+    color: #876A9A;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+.form-check-label {
+    font-weight: 500;
+}
+
+input::placeholder {
+    color: #aaa;
+    font-style: italic;
+}
+
+input[disabled] {
+    background-color: #f7f5fa !important;
+    color: #777;
+    cursor: not-allowed;
+}
+
+.text-accent {
+    color: #876A9A;
+}
+
+.pay-btn {
+    background-color: #876A9A;
+    color: white;
+    font-weight: bold;
+    border-radius: 8px;
+    transition: background 0.3s ease;
+}
+
+    .pay-btn:hover {
+        background-color: #725b84;
+    }
+.animate {
+    animation: fadeIn 0.4s ease-in-out;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.btn-outline-secondary:hover,
+.btn-outline-secondary:focus {
+    background-color: #dfd3e8;
+    color: #876A9A;
+    border-color: #876A9A;
+}
+
+.form-check-input:checked {
+    background-color: #876A9A;
+    border-color: #876A9A;
+}
+
+.btn-custom-success {
+    background-color: #876A9A;
+    color: white;
+    border: none;
+}
+
+.btn-outline-custom-success {
+    border: 2px solid #876A9A;
+    color: #876A9A;
+    background-color: transparent;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
+    box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+}
+
+.content {
+    padding-top: 1.1rem;
+}
+
+.valid.modified:not([type=checkbox]) {
+    outline: 1px solid #26b050;
+}
+
+.invalid {
+    outline: 1px solid red;
+}
+
+.validation-message {
+    color: red;
+}
+
+#blazor-error-ui {
+    background: lightyellow;
+    bottom: 0;
+    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
+    display: none;
+    left: 0;
+    padding: 0.6rem 1.25rem 0.7rem 1.25rem;
+    position: fixed;
+    width: 100%;
+    z-index: 1000;
+}
+
+    #blazor-error-ui .dismiss {
+        cursor: pointer;
+        position: absolute;
+        right: 0.75rem;
+        top: 0.5rem;
+    }
+
+.blazor-error-boundary {
+    background: url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTYiIGhlaWdodD0iNDkiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIG92ZXJmbG93PSJoaWRkZW4iPjxkZWZzPjxjbGlwUGF0aCBpZD0iY2xpcDAiPjxyZWN0IHg9IjIzNSIgeT0iNTEiIHdpZHRoPSI1NiIgaGVpZ2h0PSI0OSIvPjwvY2xpcFBhdGg+PC9kZWZzPjxnIGNsaXAtcGF0aD0idXJsKCNjbGlwMCkiIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0yMzUgLTUxKSI+PHBhdGggZD0iTTI2My41MDYgNTFDMjY0LjcxNyA1MSAyNjUuODEzIDUxLjQ4MzcgMjY2LjYwNiA1Mi4yNjU4TDI2Ny4wNTIgNTIuNzk4NyAyNjcuNTM5IDUzLjYyODMgMjkwLjE4NSA5Mi4xODMxIDI5MC41NDUgOTIuNzk1IDI5MC42NTYgOTIuOTk2QzI5MC44NzcgOTMuNTEzIDI5MSA5NC4wODE1IDI5MSA5NC42NzgyIDI5MSA5Ny4wNjUxIDI4OS4wMzggOTkgMjg2LjYxNyA5OUwyNDAuMzgzIDk5QzIzNy45NjMgOTkgMjM2IDk3LjA2NTEgMjM2IDk0LjY3ODIgMjM2IDk0LjM3OTkgMjM2LjAzMSA5NC4wODg2IDIzNi4wODkgOTMuODA3MkwyMzYuMzM4IDkzLjAxNjIgMjM2Ljg1OCA5Mi4xMzE0IDI1OS40NzMgNTMuNjI5NCAyNTkuOTYxIDUyLjc5ODUgMjYwLjQwNyA1Mi4yNjU4QzI2MS4yIDUxLjQ4MzcgMjYyLjI5NiA1MSAyNjMuNTA2IDUxWk0yNjMuNTg2IDY2LjAxODNDMjYwLjczNyA2Ni4wMTgzIDI1OS4zMTMgNjcuMTI0NSAyNTkuMzEzIDY5LjMzNyAyNTkuMzEzIDY5LjYxMDIgMjU5LjMzMiA2OS44NjA4IDI1OS4zNzEgNzAuMDg4N0wyNjEuNzk1IDg0LjAxNjEgMjY1LjM4IDg0LjAxNjEgMjY3LjgyMSA2OS43NDc1QzI2Ny44NiA2OS43MzA5IDI2Ny44NzkgNjkuNTg3NyAyNjcuODc5IDY5LjMxNzkgMjY3Ljg3OSA2Ny4xMTgyIDI2Ni40NDggNjYuMDE4MyAyNjMuNTg2IDY2LjAxODNaTTI2My41NzYgODYuMDU0N0MyNjEuMDQ5IDg2LjA1NDcgMjU5Ljc4NiA4Ny4zMDA1IDI1OS43ODYgODkuNzkyMSAyNTkuNzg2IDkyLjI4MzcgMjYxLjA0OSA5My41Mjk1IDI2My41NzYgOTMuNTI5NSAyNjYuMTE2IDkzLjUyOTUgMjY3LjM4NyA5Mi4yODM3IDI2Ny4zODcgODkuNzkyMSAyNjcuMzg3IDg3LjMwMDUgMjY2LjExNiA4Ni4wNTQ3IDI2My41NzYgODYuMDU0N1oiIGZpbGw9IiNGRkU1MDAiIGZpbGwtcnVsZT0iZXZlbm9kZCIvPjwvZz48L3N2Zz4=) no-repeat 1rem/1.8rem, #b32121;
+    padding: 1rem 1rem 1rem 3.7rem;
+    color: white;
+}
+
+    .blazor-error-boundary::after {
+        content: "An error has occurred."
+    }
+
+.loading-progress {
+    position: relative;
+    display: block;
+    width: 8rem;
+    height: 8rem;
+    margin: 20vh auto 1rem auto;
+}
+
+    .loading-progress circle {
+        fill: none;
+        stroke: #e0e0e0;
+        stroke-width: 0.6rem;
+        transform-origin: 50% 50%;
+        transform: rotate(-90deg);
+    }
+
+        .loading-progress circle:last-child {
+            stroke: #1b6ec2;
+            stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
+            transition: stroke-dasharray 0.05s ease-in-out;
+        }
+
+.loading-progress-text {
+    position: absolute;
+    text-align: center;
+    font-weight: bold;
+    inset: calc(20vh + 3.25rem) 0 auto 0.2rem;
+}
+
+    .loading-progress-text:after {
+        content: var(--blazor-load-percentage-text, "Loading");
+    }
+
+
+/* --- Fancy animated search bar ------------------ */
+.search-bar,
+.search-bar input,
+.search-btn {
+    transition: all 0.25s ease-out;
+}
+
+.search-bar {
+    display: flex;
+    justify-content: center;
+    margin: auto;
+    padding: 1.5em;
+    max-width: 30em;
+    position: relative;
+}
+
+    .search-bar input,
+    .search-btn {
+        width: 3em;
+        height: 3em;
+    }
+
+    .search-bar input {
+        background: transparent;
+        border-radius: 1.5em;
+        box-shadow: 0 0 0 0.4em #876A9A inset;
+        padding: 0.75em;
+        transform: translate(0.5em, 0.5em) scale(0.5);
+        transform-origin: 100% 0;
+        color: #876A9A;
+        border: none;
+        transition: width 0.3s ease, transform 0.3s ease;
+        width: 3em;
+        cursor: pointer;
+    }
+
+        .search-bar input:focus,
+        .search-bar input:valid {
+            background: #fff;
+            border-radius: 0.375em 0 0 0.375em;
+            box-shadow: 0 0 0 0.1em #d9d9d9 inset;
+            transform: scale(1);
+            width: 100%;
+            cursor: text;
+        }
+
+.search-btn {
+    background: #876A9A;
+    border-radius: 0 0.75em 0.75em 0 / 0 1.5em 1.5em 0;
+    padding: 0.75em;
+    position: relative;
+    transform: translate(0.25em, 0.25em) rotate(45deg) scale(0.25, 0.125);
+    transform-origin: 0 50%;
+    transition: background 0.3s ease;
+    color: white;
+    border: none;
+}
+
+    .search-btn:before,
+    .search-btn:after {
+        content: "";
+        position: absolute;
+        opacity: 0;
+        display: block;
+    }
+
+    .search-btn:before {
+        border-radius: 50%;
+        box-shadow: 0 0 0 0.2em #f1f1f1 inset;
+        top: 0.75em;
+        left: 0.75em;
+        width: 1.2em;
+        height: 1.2em;
+    }
+
+    .search-btn:after {
+        background: #f1f1f1;
+        border-radius: 0 0.25em 0.25em 0;
+        top: 51%;
+        left: 51%;
+        width: 0.75em;
+        height: 0.25em;
+        transform: translate(0.2em, 0) rotate(45deg);
+        transform-origin: 0 50%;
+    }
+
+.search-bar input:focus + .search-btn,
+.search-bar input:valid + .search-btn {
+    background: #876A9A;
+    border-radius: 0 0.375em 0.375em 0;
+    transform: scale(1);
+}
+
+    .search-bar input:focus + .search-btn:before,
+    .search-bar input:focus + .search-btn:after,
+    .search-bar input:valid + .search-btn:before,
+    .search-bar input:valid + .search-btn:after {
+        opacity: 1;
+    }
+
+/* Make sure input expands when clicked by user */
+.search-bar input:focus {
+    width: 100%;
+}
+/* ------------------------------------------------ */
+
+
+
+
+code {
+    color: #c02d76;
+}
+
