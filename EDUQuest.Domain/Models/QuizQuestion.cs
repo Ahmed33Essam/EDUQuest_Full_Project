@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
@@ -19,9 +19,8 @@ namespace EDUQuest.Domain.Models
         public string OptionA { get; set; } = null!;
         [Required]
         public string OptionB { get; set; } = null!;
-        [Required]
-        public string? OptionC { get; set; }//---------------- if question T/F
-        [Required]
+        // C and D are optional: a true/false question only has A and B.
+        public string? OptionC { get; set; }
         public string? OptionD { get; set; }
 
         [Required]

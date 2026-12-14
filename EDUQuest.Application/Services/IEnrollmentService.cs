@@ -10,9 +10,10 @@ namespace EDUQuest.Application.Services
     public interface IEnrollmentService
     {
         Task<EnrollmentDto> Enroll(EnrollRequestDto enrollmentDto);
-        Task<bool> UnEnroll(int id);
+        Task<EnrollmentDto> MarkPaid(int courseId, int studentId);
+        Task<int> GetEnrollmentCountByCourseId(int courseId);
         Task<IEnumerable<EnrollmentDto>> GetEnrollmentsByStudentId(int studentId);
-        Task<IEnumerable<EnrollmentDto>> GetEnrollmentsByCourseId(int courseId);
         Task<bool> IsEnrolled(int courseId, int studentId);
+        Task<bool> UnEnroll(int id);
     }
 }

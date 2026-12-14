@@ -1,5 +1,7 @@
 ﻿@page "/buy/course/{courseId:int}"
 @inject CourseService CourseService
+@inject IEnrollmentService EnrollmentService
+@inject UserStateService UserState
 @inject NavigationManager NavigationManager
 
 <div class="payment-wrapper">
@@ -59,6 +61,10 @@
                     <strong>Total</strong>
                     <span class="text-accent fs-5 fw-bold">$@price</span>
                 </div>
+                @if (!string.IsNullOrWhiteSpace(message))
+                {
+                    <div class="alert alert-info mt-3">@message</div>
+                }
                 <button class="btn w-100 mt-3" style="background-color: #876A9A; color: white;" @onclick="Submit">
                     Pay Now
                 </button>
@@ -76,21 +82,48 @@
     private string expiry = "";
     private string cvv = "";
 
-    private string courseTitle = "Advanced C# for Web Developers";
-    private string instructor = "John Doe";
-    private decimal price = 129.99m;
+    private string courseTitle = "";
+    private string instructor = "";
+    private decimal price;
     private string selectedMethod = "card";
+    private string message = "";
 
     protected override async Task OnInitializedAsync()
     {
         var courseDto = await CourseService.GetById(courseId);
+        if (courseDto is null)
+        {
+            message = "Course not found.";
+            return;
+        }
+
         courseTitle = courseDto.Title;
         instructor = courseDto.InstructorName;
         price = courseDto.Price;
     }
 
-    private void Submit()
+    private async Task Submit()
     {
-        NavigationManager.NavigateTo($"/watchcourse/{courseId}");
+        try
+        {
+            var token = await UserState.GetTokenAsync();
+            if (string.IsNullOrWhiteSpace(token))
+            {
+                message = "Please login before paying.";
+                return;
+            }
+
+            var studentId = JwtHelper.GetUserId(token) ?? 0;
+
+            // No payment provider is connected yet: the API only records that the
+            // payment step is done. See the report for what still has to be wired up.
+            await EnrollmentService.MarkPaid(courseId, studentId);
+
+            NavigationManager.NavigateTo($"/watchcourse/{courseId}");
+        }
+        catch (Exception ex)
+        {
+            message = $"Payment failed: {ex.Message}";
+        }
     }
 }

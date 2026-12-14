@@ -9,10 +9,12 @@ namespace EDUQuest.Application.Services
 {
     public interface ICourseService
     {
+        Task<CourseDto> Create(CourseCreateDto dto);
+        Task<bool> Update(CourseUpdateDto dto);
         Task<IEnumerable<CourseDto>> GetAll();
         Task<CourseDto> GetById(int id);
-        Task<CourseDto> Create(CourseCreateDto courseDto);
-        Task<bool> Update(CourseUpdateDto courseDto);
+        Task<CourseDto?> FindById(int id);
+        Task<(byte[] FileBytes, string ContentType)?> GetCourseImageAsync(int courseId);
         Task<bool> Delete(int id);
     }
 }

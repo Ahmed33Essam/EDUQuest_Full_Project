@@ -3,6 +3,7 @@ using EDUQuest.Application.DTOs;
 using EDUQuest.Application.Services;
 using EDUQuest.Domain.Models;
 using EDUQuest.Infrastructure.Persistence;
+using EDUQuest.Infrastructure.Storage;
 using Microsoft.Extensions.Hosting;
 using Microsoft.EntityFrameworkCore;
 
@@ -26,27 +27,54 @@ namespace EDUQuest.Infrastructure.Services
             var file = dto.File;
 
             if (file == null || file.Length == 0)
-                throw new ArgumentException("Invalid file upload.");
+                throw new InvalidOperationException("Invalid file upload.");
 
-            var fileName = $"{Guid.NewGuid()}{Path.GetExtension(file.FileName)}"; // Use FileName not Name
-            var relativePath = Path.Combine("uploads", "courses", fileName);
-            var wwwroot = Path.Combine(_env.ContentRootPath, "wwwroot");
-            var absolutePath = Path.Combine(wwwroot, relativePath);
+            if (!await _context.Courses.AnyAsync(c => c.Id == dto.CourseId))
+                throw new InvalidOperationException("Course not found.");
 
-            Directory.CreateDirectory(Path.GetDirectoryName(absolutePath)!);
+            var lessonId = dto.LessonId > 0 ? dto.LessonId : (int?)null;
+            if (lessonId is not null)
+            {
+                var lessonCourseId = await _context.Lessons
+                    .Where(l => l.Id == lessonId)
+                    .Select(l => (int?)l.CourseId)
+                    .FirstOrDefaultAsync();
 
+                if (lessonCourseId is null)
+                    throw new InvalidOperationException("Lesson not found.");
+                if (lessonCourseId != dto.CourseId)
+                    throw new InvalidOperationException("That lesson belongs to another course.");
+            }
+
+            var extension = Path.GetExtension(file.FileName);
+            if (!UploadStorage.IsAllowedExtension(file.FileName))
+                throw new InvalidOperationException(
+                    $"Files of type '{extension}' are not allowed. Allowed: {string.Join(", ", UploadStorage.AllowedExtensions.OrderBy(e => e))}.");
+
+            if (file.Length > UploadStorage.MaxUploadBytes)
+                throw new InvalidOperationException("The file is larger than the 200 MB limit.");
+
+            // Stored outside wwwroot, under <content root>/uploads, and only served by the
+            // download action after it checks the caller.
+            var fileName = $"{Guid.NewGuid()}{extension.ToLowerInvariant()}";
+            var relativePath = $"courses/{fileName}";
+            var folder = Path.Combine(UploadStorage.Root(_env), "courses");
+            Directory.CreateDirectory(folder);
+
+            var absolutePath = Path.Combine(folder, fileName);
             using (var stream = new FileStream(absolutePath, FileMode.Create))
             {
-                await file.CopyToAsync(stream); // This is safe now
+                await file.CopyToAsync(stream);
             }
 
             var material = new CourseMaterial
             {
                 FileName = file.FileName,
-                FilePath = relativePath.Replace("\\", "/"),
-                ContentType = file.ContentType,
+                FilePath = relativePath,
+                // The content type comes from the whitelisted extension, not from the upload request.
+                ContentType = UploadStorage.ContentTypeFor(extension),
                 CourseId = dto.CourseId,
-                LessonId = dto.LessonId
+                LessonId = lessonId
             };
 
             _context.CourseMaterials.Add(material);
@@ -62,20 +90,28 @@ namespace EDUQuest.Infrastructure.Services
                 .ToListAsync();
 
             return _mapper.Map<List<CourseMaterialDto>>(materials);
-        }   
+        }
+
+        public async Task<CourseMaterialDto?> FindByIdAsync(int id)
+        {
+            var material = await _context.CourseMaterials.FindAsync(id);
+            return material is null ? null : _mapper.Map<CourseMaterialDto>(material);
+        }
 
         public async Task<(byte[] FileBytes, string ContentType, string FileName)> DownloadMaterialAsync(int id)
         {
             var material = await _context.CourseMaterials.FindAsync(id);
             if (material == null)
-                throw new FileNotFoundException("Material not found");
+                throw new KeyNotFoundException("Material not found");
 
-            var filePath = Path.Combine(_env.ContentRootPath, "wwwroot", material.FilePath);
-            if (!File.Exists(filePath))
-                throw new FileNotFoundException("File does not exist on disk");
+            var filePath = UploadStorage.ResolveExisting(_env, material.FilePath);
+            if (filePath is null)
+                throw new KeyNotFoundException("File does not exist on disk");
 
             var fileBytes = await File.ReadAllBytesAsync(filePath);
-            return (fileBytes, material.ContentType, material.FileName);
+            var contentType = UploadStorage.ContentTypeFor(Path.GetExtension(filePath));
+
+            return (fileBytes, contentType, material.FileName);
         }
 
         public async Task<List<CourseMaterialDto>> GetMaterialsByLessonAsync(int lessonId)

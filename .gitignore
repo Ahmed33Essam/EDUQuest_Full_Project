@@ -361,3 +361,10 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Uploaded course files and images (kept outside wwwroot, never committed)
+EDUQuest.API/uploads/
+
+# Legacy uploads folder that used to live inside wwwroot (files already in the
+# repository stay tracked; new files added here are ignored)
+EDUQuest.API/wwwroot/uploads/

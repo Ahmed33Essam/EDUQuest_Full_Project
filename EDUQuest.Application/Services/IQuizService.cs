@@ -10,10 +10,11 @@ namespace EDUQuest.Application.Services
     public interface IQuizService
     {
         Task<QuizDto> CreateQuiz(QuizCreateDto quizDto);
-        Task<QuizQuestionDto> AddQuestion(QuizQuestionCreateDto dto);
-        Task<QuizAnswerDto> SubmitAnswer(QuizAnswerCreateDto dto);
-        Task<QuizResultDto> CalcResulte(int quizId, int studentId);
+        Task<QuizDto?> FindQuiz(int quizId);
+        Task<QuizQuestionDto> AddQuestion(QuizQuestionCreateDto questionDto);
         Task<IEnumerable<QuizQuestionDto>> GetQuestions(int quizId);
         Task<IEnumerable<QuizDto>> GetQuizzes(int courseId);
+        Task<QuizResultDto> SubmitQuiz(QuizSubmissionDto submission, int studentId);
+        Task<QuizResultDto?> GetResult(int quizId, int studentId);
     }
 }

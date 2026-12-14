@@ -24,9 +24,19 @@ namespace EDUQuest.UI.Services
             return await response.Content.ReadFromJsonAsync<UserDto>();
         }
 
+        /// <summary>Name and picture of any user, for the public course page.</summary>
+        public async Task<PublicUserDto?> GetPublicById(int id)
+        {
+            var response = await _httpClient.GetAsync($"api/users/{id}/public");
+            if (!response.IsSuccessStatusCode)
+                return null;
+
+            return await response.Content.ReadFromJsonAsync<PublicUserDto>();
+        }
+
         public async Task<UserDto?> GetByEmail(string email)
         {
-            var response = await _httpClient.GetAsync($"api/users/email/{email}");
+            var response = await _httpClient.GetAsync($"api/users/by-email/{Uri.EscapeDataString(email)}");
             if (!response.IsSuccessStatusCode)
                 return null;
 
@@ -76,6 +86,12 @@ namespace EDUQuest.UI.Services
 
             var content = await response.Content.ReadFromJsonAsync<bool>();
             return content;
+        }
+
+        public Task<(byte[] FileBytes, string ContentType)?> GetProfileImageAsync(int userId)
+        {
+            // The browser loads the picture straight from the API (<img src=".../profile-image">).
+            throw new NotSupportedException("The browser loads profile images directly.");
         }
     }
 }

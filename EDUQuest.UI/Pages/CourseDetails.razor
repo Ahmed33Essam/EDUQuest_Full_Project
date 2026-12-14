@@ -118,8 +118,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        IEnumerable<EnrollmentDto>  en = await EnrollmentService.GetEnrollmentsByCourseId(CourseId);
-        enrollments = en.Count();
+        enrollments = await EnrollmentService.GetEnrollmentCountByCourseId(CourseId);
 
         IEnumerable<RatingDto> ratings = await RatingService.GetRatingsByCourseId(CourseId);
         int count = ratings.Count();
@@ -132,7 +131,7 @@ else
         var rates = await ratingService.GetRatingsByCourseId(CourseId);
         foreach (var r in rates)
         {
-            var user = await userService.GetById(r.StudentId);
+            var user = await userService.GetPublicById(r.StudentId);
             if (user == null || r.Comment == null)
             {
                 Console.Error.WriteLine($"User with ID {r.StudentId} not found.");
@@ -153,13 +152,6 @@ else
         {
             isLoading = false;
         }
-    }
-
-    private string GetImageUrl(string? imageName)
-    {
-        if (string.IsNullOrWhiteSpace(imageName))
-            return "images/default-course.jpg";
-        return $"uploads/courses/{imageName}";
     }
 
     private void GoBack()
@@ -188,7 +180,7 @@ else
                 return;
             }
 
-            var existingEnrollment = await EnrollmentService.IsEnrolled(studentId, CourseId);
+            var existingEnrollment = await EnrollmentService.IsEnrolled(CourseId, studentId);
 
             if(!existingEnrollment)
             {

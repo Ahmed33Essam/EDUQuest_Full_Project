@@ -16,12 +16,7 @@ namespace EDUQuest.UI.Services
 
         public async Task<EnrollmentDto> Enroll(EnrollRequestDto enrollmentDto)
         {
-            var content = new MultipartFormDataContent
-            {
-                { new StringContent(enrollmentDto.StudentId.ToString()), nameof(enrollmentDto.StudentId) },
-                { new StringContent(enrollmentDto.CourseId.ToString()), nameof(enrollmentDto.CourseId) }
-            };
-
+            // The API takes the student from the token, so only the course is sent.
             var response = await _httpClient.PostAsJsonAsync("api/enrollments/enroll", enrollmentDto);
 
             response.EnsureSuccessStatusCode();
@@ -30,13 +25,25 @@ namespace EDUQuest.UI.Services
             return result!;
         }
 
-        public async Task<IEnumerable<EnrollmentDto>> GetEnrollmentsByCourseId(int courseId)
-        {   
+        /// <summary>
+        /// Marks the enrollment as paid. No payment provider is connected yet:
+        /// this only completes the step the checkout screen represents.
+        /// </summary>
+        public async Task<EnrollmentDto> MarkPaid(int courseId, int studentId)
+        {
+            var response = await _httpClient.PostAsync($"api/enrollments/{courseId}/pay", null);
+            response.EnsureSuccessStatusCode();
+
+            var result = await response.Content.ReadFromJsonAsync<EnrollmentDto>();
+            return result!;
+        }
+
+        public async Task<int> GetEnrollmentCountByCourseId(int courseId)
+        {
             var response = await _httpClient.GetAsync($"api/Enrollments/course/{courseId}/count");
             response.EnsureSuccessStatusCode();
 
-            var enrollments = await response.Content.ReadFromJsonAsync<IEnumerable<EnrollmentDto>>();
-            return enrollments ?? Enumerable.Empty<EnrollmentDto>();
+            return await response.Content.ReadFromJsonAsync<int>();
         }
 
         public async Task<IEnumerable<EnrollmentDto>> GetEnrollmentsByStudentId(int studentId)
@@ -64,4 +71,3 @@ namespace EDUQuest.UI.Services
         }
     }
 }
-    

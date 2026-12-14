@@ -15,7 +15,14 @@ public class MappingProfile : Profile
                 opt => opt.MapFrom(src =>
                     string.IsNullOrEmpty(src.ProfileImageName)
                     ? null
-                    : $"/uploads/profiles/{src.ProfileImageName}"));
+                    : $"api/users/{src.Id}/profile-image"));
+
+        CreateMap<User, PublicUserDto>()
+            .ForMember(dest => dest.ProfileImagePath,
+                opt => opt.MapFrom(src =>
+                    string.IsNullOrEmpty(src.ProfileImageName)
+                    ? null
+                    : $"api/users/{src.Id}/profile-image"));
 
         CreateMap<UserCreateDto, User>()
             .ForMember(dest => dest.PasswordHash, opt => opt.Ignore())
@@ -34,7 +41,9 @@ public class MappingProfile : Profile
             .ForMember(dest => dest.ImageName, opt => opt.Ignore()); 
 
         CreateMap<CourseUpdateDto, Course>()
-            .ForMember(dest => dest.ImageName, opt => opt.Ignore());
+            .ForMember(dest => dest.ImageName, opt => opt.Ignore())
+            // The instructor of a course is not changed through the edit form.
+            .ForMember(dest => dest.InstructorId, opt => opt.Ignore());
 
 
         // Lesson
@@ -63,9 +72,7 @@ public class MappingProfile : Profile
             .ForMember(dest => dest.CorrectAnswer,
                         opt => opt.MapFrom(src => src.CorrectAnswer));
 
-        CreateMap<QuizQuestion, QuizQuestionDto>()
-            .ForMember(dest => dest.CorrectAnswer,
-                       opt => opt.MapFrom(src => src.CorrectAnswer));
+        CreateMap<QuizQuestion, QuizQuestionDto>();
 
 
         // QuizAnswer

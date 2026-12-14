@@ -13,6 +13,11 @@ namespace EDUQuest.Domain.Models
 
         public DateTime EnrollmentDate { get; set; } = DateTime.UtcNow;
 
+        // An enrollment only gives access to the course content once the payment
+        // for it completed. Created as false, flipped by the payment step.
+        public bool IsPaid { get; set; }
+        public DateTime? PaidAt { get; set; }
+
         //------------>Relationships
         [ForeignKey("StudentId")]
         public User Student { get; set; } = null!;

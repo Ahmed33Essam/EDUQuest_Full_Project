@@ -22,12 +22,12 @@ namespace EDUQuest.UI.Services
 
             content.Add(new StringContent(course.Title), "Title");
             content.Add(new StringContent(course.Description), "Description");
-            content.Add(new StringContent(course.Price.ToString()), "Price");
+            content.Add(new StringContent(course.Price.ToString(System.Globalization.CultureInfo.InvariantCulture)), "Price");
             content.Add(new StringContent(course.InstructorId.ToString()), "InstructorId");
 
             if (course.Image is not null)
             {
-                var stream = course.Image.OpenReadStream(maxAllowedSize: 50_000_000); // 50 MB
+                var stream = course.Image.OpenReadStream(maxAllowedSize: 200_000_000); // 200 MB
                 var fileContent = new StreamContent(stream);
                 fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(course.Image.ContentType);
 
@@ -72,6 +72,10 @@ namespace EDUQuest.UI.Services
             return course!;
         }
 
+        /// <summary>The URL of a course cover image. The image itself is served by the API.</summary>
+        public string GetImageUrl(int courseId) => $"api/courses/{courseId}/image";
+
+        /// <summary>Sends the whole course, not just the title: price and instructor have to survive an edit.</summary>
         public async Task<bool> Update(CourseUpdateClientDto courseDto)
         {
             using var content = new MultipartFormDataContent();
@@ -79,10 +83,14 @@ namespace EDUQuest.UI.Services
             content.Add(new StringContent(courseDto.Id.ToString()), nameof(courseDto.Id));
             content.Add(new StringContent(courseDto.Title), nameof(courseDto.Title));
             content.Add(new StringContent(courseDto.Description ?? ""), nameof(courseDto.Description));
+            content.Add(new StringContent(courseDto.Price.ToString(System.Globalization.CultureInfo.InvariantCulture)), nameof(courseDto.Price));
+            content.Add(new StringContent(courseDto.InstructorId.ToString()), nameof(courseDto.InstructorId));
 
             if (courseDto.Image != null)
             {
-                var streamContent = new StreamContent(courseDto.Image.OpenReadStream(50_000_000));  
+                var streamContent = new StreamContent(courseDto.Image.OpenReadStream(200_000_000));
+                streamContent.Headers.ContentType =
+                    new System.Net.Http.Headers.MediaTypeHeaderValue(courseDto.Image.ContentType);
                 content.Add(streamContent, nameof(courseDto.Image), courseDto.Image.Name);
             }
 

@@ -1,5 +1,7 @@
-﻿using EDUQuest.Application.DTOs;
+﻿using EDUQuest.API.Services;
+using EDUQuest.Application.DTOs;
 using EDUQuest.Application.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
@@ -10,43 +12,43 @@ namespace EDUQuest.API.Controllers
     public class RatingsController : ControllerBase
     {
         private readonly IRatingService _ratingService;
-        public RatingsController(IRatingService ratingService)
+        private readonly CourseAccessService _access;
+
+        public RatingsController(IRatingService ratingService, CourseAccessService access)
         {
             _ratingService = ratingService;
+            _access = access;
         }
 
-        [HttpGet("{courseId}")]
+        // Ratings are shown on the public course page.
+        [AllowAnonymous]
+        [HttpGet("{courseId:int}")]
         public async Task<IActionResult> GetRatingsByCourseId(int courseId)
         {
             var ratings = await _ratingService.GetRatingsByCourseId(courseId);
             return Ok(ratings);
         }
 
+        [Authorize]
         [HttpPost]
         public async Task<IActionResult> AddRating(RatingCreateDto ratingDto)
         {
-            try
-            {
-                if (ratingDto == null)
-                    return BadRequest("Rating data is required.");
+            if (ratingDto == null)
+                return BadRequest("Rating data is required.");
 
-                var createdRating = await _ratingService.AddRating(ratingDto);
-                return Ok(createdRating);
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, new
-                {
-                    message = ex.Message,
-                    inner = ex.InnerException?.Message,
-                    stack = ex.StackTrace
-                });
-            }
+            var studentId = _access.UserId;
+            if (studentId is null)
+                return Unauthorized();
+
+            // Only a student who paid for the course can rate it.
+            if (!await _access.CanReadCourseAsync(ratingDto.CourseId))
+                return Forbid();
+
+            // The rating always belongs to the caller, whatever id the request carries.
+            ratingDto.StudentId = studentId.Value;
+
+            var createdRating = await _ratingService.AddRating(ratingDto);
+            return Ok(createdRating);
         }
-
-
-
-
-
     }
 }

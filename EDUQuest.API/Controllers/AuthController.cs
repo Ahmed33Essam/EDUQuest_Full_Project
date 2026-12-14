@@ -1,5 +1,6 @@
 ﻿using EDUQuest.Application.DTOs;
 using EDUQuest.Application.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
@@ -15,6 +16,7 @@ namespace EDUQuest.API.Controllers
             _authService = authService;
         }
 
+        [AllowAnonymous]
         [HttpPost("login")]
         public async Task<IActionResult> Login(LoginRequestDto dto)
         {
@@ -26,15 +28,16 @@ namespace EDUQuest.API.Controllers
             return Ok(response);
         }
 
+        /// <summary>
+        /// Signs up a student. Any role sent in the form is ignored: an account created
+        /// here is always a Student, whatever the client asks for.
+        /// </summary>
+        [AllowAnonymous]
         [HttpPost("register")]
         [Consumes("multipart/form-data")]
         public async Task<IActionResult> Register([FromForm] UserCreateDto dto)
         {
             var response = await _authService.Register(dto);
-            if (response == null)
-            {
-                return BadRequest(new { message = "Registration failed" });
-            }
             return Ok(response);
         }
     }

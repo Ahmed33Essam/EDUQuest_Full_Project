@@ -3,20 +3,29 @@ using EDUQuest.Application.DTOs;
 using EDUQuest.Application.Services;
 using EDUQuest.Domain.Models;
 using EDUQuest.Infrastructure.Persistence;
+using EDUQuest.Infrastructure.Storage;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 
 namespace EDUQuest.Infrastructure.Services
 {
     public class UserService : IUserService
     {
+        private static readonly HashSet<string> AllowedImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ".png", ".jpg", ".jpeg", ".gif", ".webp"
+        };
+
         private readonly EDUQuestDbContext _context;
         private readonly IMapper _mapper;
+        private readonly IHostEnvironment _env;
 
-        public UserService(EDUQuestDbContext context, IMapper mapper)
+        public UserService(EDUQuestDbContext context, IMapper mapper, IHostEnvironment env)
         {
             _context = context;
             _mapper = mapper;
+            _env = env;
         }
 
         public async Task<UserDto> Create(UserCreateDto dto)
@@ -24,9 +33,14 @@ namespace EDUQuest.Infrastructure.Services
             if (await _context.Users.AnyAsync(u => u.Email.ToLower() == dto.Email.ToLower()))
                 throw new InvalidOperationException("User with this email already exists.");
 
+            var role = string.IsNullOrWhiteSpace(dto.Role) ? "Student" : dto.Role;
+            if (role is not ("Student" or "Instructor" or "Admin"))
+                throw new InvalidOperationException("Role must be Student, Instructor or Admin.");
+
             var user = _mapper.Map<User>(dto);
             user.Email = dto.Email.ToLower();
             user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password);
+            user.Role = role;
 
             if (dto.ProfileImage is { Length: > 0 })
             {
@@ -45,7 +59,10 @@ namespace EDUQuest.Infrastructure.Services
             if (user == null)
                 throw new InvalidOperationException("User with this ID does not exist.");
 
+            var role = user.Role;
             _mapper.Map(dto, user);
+            // The role is not changed by a profile edit; only an admin changes roles.
+            user.Role = role;
 
             //if (dto.ProfileImage is { Length: > 0 })
             //{
@@ -60,6 +77,17 @@ namespace EDUQuest.Infrastructure.Services
         {
             var user = await _context.Users.FindAsync(id);
             if (user == null) return false;
+
+            // Their courses are not deleted with them, so an instructor with courses cannot go.
+            if (await _context.Courses.AnyAsync(c => c.InstructorId == id))
+                throw new InvalidOperationException("This user teaches courses. Reassign or delete those courses first.");
+
+            // Their activity goes first, because those rows point back at the user.
+            _context.QuizAnswers.RemoveRange(await _context.QuizAnswers.Where(a => a.StudentId == id).ToListAsync());
+            _context.QuizResults.RemoveRange(await _context.QuizResults.Where(r => r.StudentId == id).ToListAsync());
+            _context.Comments.RemoveRange(await _context.Comments.Where(c => c.UserId == id).ToListAsync());
+            _context.Ratings.RemoveRange(await _context.Ratings.Where(r => r.StudentId == id).ToListAsync());
+            _context.Enrollments.RemoveRange(await _context.Enrollments.Where(e => e.StudentId == id).ToListAsync());
 
             _context.Users.Remove(user);
             await _context.SaveChangesAsync();
@@ -87,6 +115,12 @@ namespace EDUQuest.Infrastructure.Services
             return user == null ? null : _mapper.Map<UserDto>(user);
         }
 
+        public async Task<PublicUserDto?> GetPublicById(int id)
+        {
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == id);
+            return user == null ? null : _mapper.Map<PublicUserDto>(user);
+        }
+
         public async Task<bool> ChangePassword(UserPasswordChangeDto dto)
         {
             var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == dto.UserId);
@@ -100,12 +134,27 @@ namespace EDUQuest.Infrastructure.Services
             return true;
         }
 
+        public async Task<(byte[] FileBytes, string ContentType)?> GetProfileImageAsync(int userId)
+        {
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+            if (user is null || string.IsNullOrWhiteSpace(user.ProfileImageName)) return null;
+
+            var path = UploadStorage.ResolveExisting(_env, $"profiles/{user.ProfileImageName}");
+            if (path is null) return null;
+
+            var bytes = await File.ReadAllBytesAsync(path);
+            return (bytes, UploadStorage.ContentTypeFor(Path.GetExtension(path)));
+        }
+
         private async Task<string> SaveProfileImageAsync(IFormFile image)
         {
-            var folder = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "profiles");
+            if (!AllowedImageExtensions.Contains(Path.GetExtension(image.FileName)))
+                throw new InvalidOperationException("The profile image must be a png, jpg, gif or webp file.");
+
+            var folder = Path.Combine(UploadStorage.Root(_env), "profiles");
             Directory.CreateDirectory(folder);
 
-            var fileName = $"{Guid.NewGuid()}{Path.GetExtension(image.FileName)}";
+            var fileName = $"{Guid.NewGuid()}{Path.GetExtension(image.FileName).ToLowerInvariant()}";
             var filePath = Path.Combine(folder, fileName);
 
             await using var stream = new FileStream(filePath, FileMode.Create);

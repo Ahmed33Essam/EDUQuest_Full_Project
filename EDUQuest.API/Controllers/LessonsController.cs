@@ -1,42 +1,53 @@
 ﻿using AutoMapper;
+using EDUQuest.API.Services;
 using EDUQuest.Application.DTOs;
 using EDUQuest.Application.Services;
-using EDUQuest.Domain.Models;
-using EDUQuest.Infrastructure.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.VisualBasic;
 
 namespace EDUQuest.API.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize]
     public class LessonsController : ControllerBase
     {
         private readonly ILessonService _lessonService;
-        public LessonsController(ILessonService lessonService, IMapper mapper)
+        private readonly CourseAccessService _access;
+
+        public LessonsController(ILessonService lessonService, CourseAccessService access)
         {
             _lessonService = lessonService ?? throw new ArgumentNullException(nameof(lessonService), "Lesson service cannot be null.");
+            _access = access;
         }
 
-        [HttpGet("{courseId}")]
+        /// <summary>Lessons of a course: only for its instructor or a student who paid for it.</summary>
+        [HttpGet("{courseId:int}")]
         public async Task<IActionResult> GetAllLessons(int courseId)
         {
+            if (!await _access.CanReadCourseAsync(courseId))
+            {
+                return Forbid();
+            }
+
             var lessons = await _lessonService.GetAllLessons(courseId);
             return Ok(lessons);
         }
 
-        [HttpGet("lesson/{id}")]
+        [HttpGet("lesson/{id:int}")]
         public async Task<IActionResult> GetLessonById(int id)
         {
-            var lesson = await _lessonService.GetLessonById(id);
-            if (lesson == null)
+            if (!await _access.CanReadLessonAsync(id))
             {
-                return NotFound($"Lesson with ID {id} not found.");
+                return Forbid();
             }
+
+            var lesson = await _lessonService.GetLessonById(id);
             return Ok(lesson);
         }
 
+        [Authorize(Policy = "InstructorOrAdmin")]
         [HttpPost]
         public async Task<IActionResult> CreateLesson(LessonCreateDto lessonDto)
         {
@@ -44,10 +55,17 @@ namespace EDUQuest.API.Controllers
             {
                 return BadRequest("Lesson data cannot be null.");
             }
+
+            if (!await _access.CanManageCourseAsync(lessonDto.CourseId))
+            {
+                return Forbid();
+            }
+
             LessonDto lesson = await _lessonService.CreateLesson(lessonDto);
             return Ok(lesson);
         }
 
+        [Authorize(Policy = "InstructorOrAdmin")]
         [HttpPut]
         public async Task<IActionResult> UpdateLesson(LessonUpdateDto lessonDto)
         {
@@ -55,6 +73,12 @@ namespace EDUQuest.API.Controllers
             {
                 return BadRequest("Lesson data cannot be null.");
             }
+
+            if (!await _access.CanManageLessonAsync(lessonDto.Id))
+            {
+                return Forbid();
+            }
+
             bool result = await _lessonService.UpdateLesson(lessonDto);
             if (!result)
             {
@@ -63,9 +87,15 @@ namespace EDUQuest.API.Controllers
             return Ok("Updated");
         }
 
-        [HttpDelete]
+        [Authorize(Policy = "InstructorOrAdmin")]
+        [HttpDelete("{id:int}")]
         public async Task<IActionResult> DeleteLesson(int id)
         {
+            if (!await _access.CanManageLessonAsync(id))
+            {
+                return Forbid();
+            }
+
             bool result = await _lessonService.DeleteLesson(id);
             if (!result)
             {

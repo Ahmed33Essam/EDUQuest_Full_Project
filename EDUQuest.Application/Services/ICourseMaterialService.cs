@@ -12,6 +12,7 @@ namespace EDUQuest.Application.Services
         Task<CourseMaterialDto> UploadMaterialAsync(CourseMaterialUploadApiDto dto);
         Task<List<CourseMaterialDto>> GetMaterialsByCourseAsync(int courseId);
         Task<List<CourseMaterialDto>> GetMaterialsByLessonAsync(int lessonId);
+        Task<CourseMaterialDto?> FindByIdAsync(int id);
         Task<(byte[] FileBytes, string ContentType, string FileName)> DownloadMaterialAsync(int id);
     }
 }

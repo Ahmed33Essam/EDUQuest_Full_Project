@@ -10,6 +10,6 @@ namespace EDUQuest.Application.Services
     public interface IAuthService
     {
         Task<AuthResponseDto> Register(UserCreateDto dto);
-        Task<AuthResponseDto> Login(LoginRequestDto dto);
+        Task<AuthResponseDto?> Login(LoginRequestDto dto);
     }
 }

@@ -84,7 +84,7 @@ else
     [Parameter]
     public int QuizId { get; set; }
 
-    private List<QuizQuestionDto> quizQuestions { get; set; }
+    private List<QuizQuestionDto> quizQuestions { get; set; } = new();
 
     private int currentQuestionIndex = 0;
     private bool isLoading = true;
@@ -96,7 +96,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         var token = await UserState.GetTokenAsync();
-        studentId = JwtHelper.GetUserId(token).Value;
+        studentId = JwtHelper.GetUserId(token ?? string.Empty) ?? 0;
 
         var qs = await QuizService.GetQuestions(QuizId);
         quizQuestions = qs.ToList();
@@ -117,13 +117,12 @@ else
     public int score { set; get; }
     private async Task SubmitQuiz()
     {
-        foreach (var kvp in selectedAnswers)
-        {
-            var dto = new QuizAnswerCreateDto(studentId, kvp.Key, kvp.Value);
-            await QuizService.SubmitAnswer(dto);
-        }
+        // The whole attempt goes in one request, so the quiz is scored exactly once.
+        var submission = new QuizSubmissionDto(
+            QuizId,
+            selectedAnswers.Select(a => new QuizAnswerItemDto(a.Key, a.Value)).ToList());
 
-        var res = await QuizService.CalcResulte(QuizId, studentId);
+        var res = await QuizService.SubmitQuiz(submission, studentId);
         score = res.Score;
 
         isSubmitted = true;

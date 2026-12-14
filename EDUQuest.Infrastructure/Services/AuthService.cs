@@ -4,9 +4,11 @@ using EDUQuest.Application.DTOs;
 using EDUQuest.Application.Services;
 using EDUQuest.Domain.Models;
 using EDUQuest.Infrastructure.Persistence;
+using EDUQuest.Infrastructure.Storage;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
@@ -16,22 +18,22 @@ namespace EDUQuest.Infrastructure.Services;
 
 public class AuthService : IAuthService
 {
+    private static readonly HashSet<string> AllowedImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".png", ".jpg", ".jpeg", ".gif", ".webp"
+    };
+
     private readonly EDUQuestDbContext _ctx;
     private readonly IMapper _mapper;
     private readonly IConfiguration _config;
+    private readonly IHostEnvironment _env;
 
-    private static readonly HashSet<string> AllowedRoles = new()
-    {
-        "Student",
-        "Instructor",
-        "Admin"
-    };
-
-    public AuthService(EDUQuestDbContext ctx, IMapper mapper, IConfiguration config)
+    public AuthService(EDUQuestDbContext ctx, IMapper mapper, IConfiguration config, IHostEnvironment env)
     {
         _ctx = ctx;
         _mapper = mapper;
         _config = config;
+        _env = env;
     }
 
     public async Task<AuthResponseDto> Register(UserCreateDto dto)
@@ -39,14 +41,13 @@ public class AuthService : IAuthService
         if (await _ctx.Users.AnyAsync(u => u.Email.ToLower() == dto.Email.ToLower()))
             throw new InvalidOperationException("Email already exists");
 
-        var role = string.IsNullOrWhiteSpace(dto.Role) ? "Student" : dto.Role;
-        if (!AllowedRoles.Contains(role))
-            throw new InvalidOperationException("Invalid role");
-
         var user = _mapper.Map<User>(dto);
         user.Email = dto.Email.ToLower();
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password);
-        user.Role = role;
+
+        // Signing up always creates a student. Anything else would let anybody
+        // register as an Admin or an Instructor.
+        user.Role = "Student";
 
         if (dto.ProfileImage is { Length: > 0 })
         {
@@ -63,13 +64,13 @@ public class AuthService : IAuthService
 
 
 
-    public async Task<AuthResponseDto> Login(LoginRequestDto dto)
+    public async Task<AuthResponseDto?> Login(LoginRequestDto dto)
     {
-        var user = await _ctx.Users.FirstOrDefaultAsync(u => u.Email == dto.Email.ToLower())
-                   ?? throw new InvalidOperationException("Invalid credentials");
+        var user = await _ctx.Users.FirstOrDefaultAsync(u => u.Email == dto.Email.ToLower());
+        if (user is null) return null;
 
         if (!BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
-            throw new InvalidOperationException("Invalid credentials");
+            return null;
 
         var token = GenerateJwt(user);
         return new AuthResponseDto(token, _mapper.Map<UserDto>(user));
@@ -86,6 +87,7 @@ public class AuthService : IAuthService
         var claims = new[]
         {
             new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
+            new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new Claim(ClaimTypes.Name,            user.FullName),
             new Claim(ClaimTypes.Email,           user.Email),
             new Claim(ClaimTypes.Role,            user.Role)
@@ -104,10 +106,13 @@ public class AuthService : IAuthService
 
     private async Task<string> SaveProfileImageAsync(IFormFile image)
     {
-        var folder = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "profiles");
+        if (!AllowedImageExtensions.Contains(Path.GetExtension(image.FileName)))
+            throw new InvalidOperationException("The profile image must be a png, jpg, gif or webp file.");
+
+        var folder = Path.Combine(UploadStorage.Root(_env), "profiles");
         Directory.CreateDirectory(folder);
 
-        var fileName = $"{Guid.NewGuid()}{Path.GetExtension(image.FileName)}";
+        var fileName = $"{Guid.NewGuid()}{Path.GetExtension(image.FileName).ToLowerInvariant()}";
         var filePath = Path.Combine(folder, fileName);
 
         await using var stream = new FileStream(filePath, FileMode.Create);

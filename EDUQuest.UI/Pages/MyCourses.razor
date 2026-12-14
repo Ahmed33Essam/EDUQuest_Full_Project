@@ -32,7 +32,7 @@ else
                     @if (!string.IsNullOrWhiteSpace(course.ImageName))
                     {
                         <div class="position-relative" style="padding-top: 100%; overflow: hidden;">
-                            <img src="@($"{Settings.IP}uploads/courses/images/{course.ImageName}")"
+                            <img src="@($"{Settings.IP}{courseService.GetImageUrl(course.Id)}")"
                                  alt="@course.Title"
                                  class="card-img-top position-absolute top-0 start-0 w-100 h-100"
                                  style="object-fit: cover;" />

@@ -68,7 +68,7 @@
         {
             var result = await AuthService.Login(loginModel);
 
-            if (!string.IsNullOrWhiteSpace(result.Token))
+            if (result is not null && !string.IsNullOrWhiteSpace(result.Token))
             {
                 await UserState.LoginAsync(result.Token);
                 Navigation.NavigateTo("/");

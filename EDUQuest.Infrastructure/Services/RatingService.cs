@@ -34,6 +34,10 @@ namespace EDUQuest.Infrastructure.Services
             if (student == null)
                 throw new ArgumentException("Invalid StudentId");
 
+            // One rating per student per course (there is a unique index for it too).
+            if (await _context.Ratings.AnyAsync(r => r.CourseId == ratingDto.CourseId && r.StudentId == ratingDto.StudentId))
+                throw new InvalidOperationException("You have already rated this course.");
+
             Rating rate = _mapper.Map<Rating>(ratingDto);
             rate.Date = DateTime.UtcNow;
 

@@ -26,7 +26,6 @@ namespace EDUQuest.UI.Services
             var response = await _httpClient.DeleteAsync($"api/lessons/{id}");
             return response.IsSuccessStatusCode;
         }
-
         public async Task<IEnumerable<LessonDto>> GetAllLessons(int courseId)
         {
             var response = await _httpClient.GetAsync($"api/lessons/{courseId}");

@@ -16,6 +16,13 @@ public class UserDto
     public string Role { get; set; } = string.Empty;
     public string? ProfileImagePath { get; set; }
 }
+public class PublicUserDto
+{
+    public int Id { get; set; }
+    public string FullName { get; set; } = string.Empty;
+    public string? ProfileImagePath { get; set; }
+}
+
 public class UserCreateDto
 {
     [Required(ErrorMessage = "Enter Your Name")]
@@ -121,7 +128,7 @@ public class CourseUpdateDto
 
     public int InstructorId { get; set; }
 
-    [Required(ErrorMessage = "Image is required")]
+    // Optional on update: sending no image keeps the current one.
     public IFormFile? Image { get; set; }
 }
 
@@ -157,7 +164,7 @@ public class CourseUpdateClientDto
 
     public int InstructorId { get; set; }
 
-    [Required(ErrorMessage = "Image is required")]
+    // Optional on update: sending no image keeps the current one.
     public IBrowserFile? Image { get; set; }
 }
 
@@ -178,7 +185,7 @@ public class LessonUpdateDto
     public string? Content { get; set; }
 }
 
-public record EnrollmentDto(int Id, int CourseId, int StudentId, DateTime EnrollmentDate);
+public record EnrollmentDto(int Id, int CourseId, int StudentId, DateTime EnrollmentDate, bool IsPaid, DateTime? PaidAt);
 public class EnrollRequestDto
 {
     public int StudentId { get; set; }
@@ -231,7 +238,6 @@ public class QuizQuestionDto
     public string OptionB { get; set; } = null!;
     public string? OptionC { get; set; }
     public string? OptionD { get; set; }
-    public string CorrectAnswer { get; set; } = null!;
     public int QuizId { get; set; }
 }
 public class QuizQuestionCreateDto
@@ -250,6 +256,10 @@ public class QuizQuestionCreateDto
 
 public record QuizAnswerDto(int Id, int StudentId, int QuestionId, string SelectedAnswer);
 public record QuizAnswerCreateDto(int StudentId, int QuestionId, string SelectedAnswer);
+
+// One submission carries every answer of the attempt, so the quiz is scored once.
+public record QuizAnswerItemDto(int QuestionId, string SelectedAnswer);
+public record QuizSubmissionDto(int QuizId, List<QuizAnswerItemDto> Answers);
 
 public record QuizResultDto(int Id, int StudentId, int QuizId, int Score, DateTime SubmitDate);
 

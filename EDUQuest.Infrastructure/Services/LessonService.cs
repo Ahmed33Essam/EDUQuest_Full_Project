@@ -43,6 +43,14 @@ namespace EDUQuest.Infrastructure.Services
             {
                 return false;
             }
+
+            // Files attached to the lesson stay on the course instead of blocking the delete.
+            var materials = await _context.CourseMaterials.Where(m => m.LessonId == id).ToListAsync();
+            foreach (var material in materials)
+            {
+                material.LessonId = null;
+            }
+
             _context.Lessons.Remove(lesson);
             await _context.SaveChangesAsync();
             return true;
